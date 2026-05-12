@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Start-Process \"C:\\\\Users\\\\xxtal\\\\CC\\\\pomodoro.html\")",
+      "WebFetch(domain:ginasoffice.cargo.site)",
+      "WebSearch",
+      "PowerShell(winget install *)"
+    ]
+  }
+}

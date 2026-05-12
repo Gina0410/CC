@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --tomato: #e74c3c;
+    --tomato-light: #f05b4b;
+    --green: #27ae60;
+    --green-light: #2ecc71;
+    --blue: #3498db;
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --text: #e0e0e0;
+    --text-secondary: #a0a0b8;
+    --ring-bg: #1f2b47;
+  }
+
+  body {
+    font-family: 'Inter', 'Microsoft YaHei', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: var(--bg);
+    background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    padding: 40px;
+    background: var(--card);
+    border-radius: 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.05);
+    width: 420px;
+  }
+
+  /* Timer ring */
+  .timer-wrapper {
+    position: relative;
+    width: 300px;
+    height: 300px;
+  }
+
+  .ring-svg {
+    transform: rotate(-90deg);
+    width: 300px;
+    height: 300px;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--tomato);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.4s linear, stroke 0.4s ease;
+  }
+
+  .ring-progress.break { stroke: var(--green); }
+
+  .time-display {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+
+  .time {
+    font-size: 72px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -2px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    font-family: 'Inter', 'SF Mono', 'Cascadia Code', monospace;
+  }
+
+  .label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    margin-top: 8px;
+  }
+
+  .label.work { color: var(--tomato-light); }
+  .label.break { color: var(--green-light); }
+
+  /* Session dots */
+  .sessions {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .sessions .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--ring-bg);
+    transition: all 0.3s ease;
+  }
+
+  .sessions .dot.done {
+    background: var(--tomato);
+    box-shadow: 0 0 8px rgba(231,76,60,0.5);
+  }
+
+  .sessions .count {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-left: 4px;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .btn {
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: 14px;
+    transition: all 0.2s ease;
+    outline: none;
+  }
+
+  .btn:active { transform: scale(0.95); }
+
+  .btn-start {
+    width: 140px;
+    height: 52px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #fff;
+    background: var(--tomato);
+    box-shadow: 0 6px 20px rgba(231,76,60,0.35);
+  }
+
+  .btn-start:hover { background: var(--tomato-light); box-shadow: 0 8px 25px rgba(231,76,60,0.5); }
+  .btn-start.pause { background: var(--blue); box-shadow: 0 6px 20px rgba(52,152,219,0.35); }
+  .btn-start.pause:hover { box-shadow: 0 8px 25px rgba(52,152,219,0.5); }
+
+  .btn-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,0.06);
+    color: var(--text-secondary);
+    border-radius: 14px;
+  }
+
+  .btn-icon:hover {
+    background: rgba(255,255,255,0.12);
+    color: var(--text);
+  }
+
+  .btn-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Footer */
+  .tip {
+    font-size: 12px;
+    color: rgba(255,255,255,0.2);
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Timer ring -->
+  <div class="timer-wrapper">
+    <svg class="ring-svg" viewBox="0 0 300 300">
+      <circle class="ring-bg" cx="150" cy="150" r="136" />
+      <circle class="ring-progress" id="ring" cx="150" cy="150" r="136"
+        stroke-dasharray="854.5" stroke-dashoffset="0" />
+    </svg>
+    <div class="time-display">
+      <div class="time" id="time">25:00</div>
+      <div class="label work" id="label">工作中</div>
+    </div>
+  </div>
+
+  <!-- Session dots -->
+  <div class="sessions" id="sessions">
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="dot"></span>
+    <span class="count" id="sessionCount">0 / 4</span>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-start" id="btnStart" title="开始">开 始</button>
+    <button class="btn btn-icon" id="btnReset" title="重置">
+      <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M4 15a9 9 0 1 0 3-9.7"/></svg>
+    </button>
+    <button class="btn btn-icon" id="btnSkip" title="跳过">
+      <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+    </button>
+  </div>
+
+  <div class="tip">每 4 个番茄后进入长休息</div>
+</div>
+
+<script>
+const WORK_TIME = 25 * 60;
+const SHORT_BREAK = 5 * 60;
+const LONG_BREAK = 15 * 60;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 136; // ~854.5
+
+const $time = document.getElementById('time');
+const $label = document.getElementById('label');
+const $ring = document.getElementById('ring');
+const $btnStart = document.getElementById('btnStart');
+const $btnReset = document.getElementById('btnReset');
+const $btnSkip = document.getElementById('btnSkip');
+const $sessionCount = document.getElementById('sessionCount');
+const $sessions = document.getElementById('sessions');
+const dots = $sessions.querySelectorAll('.dot');
+
+let phase = 'work';        // 'work' | 'short_break' | 'long_break'
+let totalSeconds = WORK_TIME;
+let remaining = WORK_TIME;
+let timerId = null;
+let completedSessions = 0;
+let notificationGranted = false;
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}
+
+function getTotalForPhase(p) {
+  if (p === 'work') return WORK_TIME;
+  return p === 'short_break' ? SHORT_BREAK : LONG_BREAK;
+}
+
+function getLabelForPhase(p) {
+  if (p === 'work') return '工作中';
+  return p === 'long_break' ? '长休息' : '短休息';
+}
+
+function updateRing() {
+  const fraction = remaining / totalSeconds;
+  const offset = RING_CIRCUMFERENCE * (1 - fraction);
+  $ring.style.strokeDashoffset = offset;
+}
+
+function updateDisplay() {
+  $time.textContent = formatTime(remaining);
+  document.title = formatTime(remaining) + ' — 番茄钟';
+  updateRing();
+}
+
+function setPhase(p) {
+  phase = p;
+  totalSeconds = getTotalForPhase(p);
+  remaining = totalSeconds;
+
+  $label.textContent = getLabelForPhase(p);
+  $label.className = 'label ' + (p === 'work' ? 'work' : 'break');
+  $ring.classList.toggle('break', p !== 'work');
+  $btnStart.textContent = '开 始';
+  $btnStart.classList.remove('pause');
+
+  updateDisplay();
+}
+
+function updateDots() {
+  const workCount = completedSessions % 4;
+  dots.forEach((d, i) => d.classList.toggle('done', i < workCount));
+  $sessionCount.textContent = workCount + ' / 4';
+}
+
+function playAlarm() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // Melody: three ascending beeps
+    const notes = [523.25, 659.25, 783.99]; // C5, E5, G5
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + i * 0.18;
+      gain.gain.setValueAtTime(0.3, start);
+      gain.gain.exponentialRampToValueAtTime(0.01, start + 0.4);
+      osc.start(start);
+      osc.stop(start + 0.4);
+    });
+  } catch (e) { /* audio not supported */ }
+}
+
+function notify(title, body) {
+  if (notificationGranted) {
+    new Notification(title, { body, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="%23e74c3c"/></svg>' });
+  }
+}
+
+function requestNotification() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().then(p => {
+      notificationGranted = p === 'granted';
+    });
+  } else if (Notification.permission === 'granted') {
+    notificationGranted = true;
+  }
+}
+
+function onTimerEnd() {
+  stopTimer();
+  playAlarm();
+
+  if (phase === 'work') {
+    completedSessions++;
+    updateDots();
+    if (completedSessions % 4 === 0) {
+      setPhase('long_break');
+      notify('番茄时间到！', '你已完成 4 个番茄，开始长休息吧~');
+    } else {
+      setPhase('short_break');
+      notify('番茄时间到！', '休息一下，准备下一个番茄~');
+    }
+  } else {
+    setPhase('work');
+    notify('休息结束！', '开始新的番茄吧~');
+  }
+}
+
+function tick() {
+  remaining--;
+  updateDisplay();
+  if (remaining <= 0) {
+    onTimerEnd();
+  }
+}
+
+function startTimer() {
+  if (timerId) return;
+  // Request notification permission on first start
+  requestNotification();
+  timerId = setInterval(tick, 1000);
+  $btnStart.textContent = '暂 停';
+  $btnStart.classList.add('pause');
+}
+
+function stopTimer() {
+  if (timerId) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+  $btnStart.textContent = '开 始';
+  $btnStart.classList.remove('pause');
+}
+
+// Event handlers
+$btnStart.addEventListener('click', () => {
+  if (timerId) { stopTimer(); }
+  else { startTimer(); }
+});
+
+$btnReset.addEventListener('click', () => {
+  stopTimer();
+  remaining = totalSeconds;
+  updateDisplay();
+});
+
+$btnSkip.addEventListener('click', () => {
+  stopTimer();
+  if (phase === 'work') {
+    completedSessions++;
+    updateDots();
+    setPhase(completedSessions % 4 === 0 ? 'long_break' : 'short_break');
+  } else {
+    setPhase('work');
+  }
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (timerId) { stopTimer(); }
+    else { startTimer(); }
+  } else if (e.code === 'KeyR') {
+    stopTimer();
+    remaining = totalSeconds;
+    updateDisplay();
+  } else if (e.code === 'KeyS') {
+    $btnSkip.click();
+  }
+});
+
+// Init
+updateDisplay();
+updateDots();
+requestNotification();
+</script>
+</body>
+</html>
